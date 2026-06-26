@@ -394,7 +394,7 @@ def build_requirements_alignment() -> str:
 | 图表质量 | `results/tables/chart_catalog.csv`, `results/figures/*.png`, `results/figures_svg/*.svg` | 已完成，34 张中文图 |
 | 小组贡献表 | `docs/contribution_and_challenge_records.md` | 已准备，最终比例需小组确认 |
 | 数据集不推送 | `.gitignore` 忽略 `data/raw/`, `data/processed/` | 已落实 |
-| 结果推送 GitHub | GitHub `xiangjun2003/personalized-course-recommendation` | 待最终提交后完成 |
+| 结果推送 GitHub | GitHub `xiangjun2003/personalized-course-recommendation` | 已完成，`main` 已推送 |
 """
 
 
