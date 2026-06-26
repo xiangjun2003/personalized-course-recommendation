@@ -1,0 +1,3 @@
+*.ipynb -diff
+*.png -diff
+results/figures_svg/*.svg -diff

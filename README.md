@@ -1,268 +1,355 @@
 # 面向知识付费平台的个性化课程推荐研究：融合学习阶段感知序列建模与课程知识图谱
 
-本项目为《智能商务》课程问题驱动类论文项目。项目围绕知识付费与 MOOC 平台中的“下一门课程推荐”问题展开，使用完整 MOOCCube 数据集，构建课程知识图谱，并比较传统推荐、序列推荐、图推荐和知识图谱增强序列推荐方法。
+本项目是《智能商务》课程问题驱动类论文项目。研究对象是知识付费/MOOC 平台中的“下一门课程推荐”问题：给定用户历史学习课程序列，预测其下一门最可能学习的课程。项目使用完整 MOOCCube 数据，不使用削减版样本；数据集本体不上传 GitHub，仓库只保留代码、报告、notebook 和结果图表。
 
-本 README 按课程论文逻辑展开，而不是只介绍仓库结构。完整论文正文见 `docs/final_report.md`，Notebook 导出文件见 `notebooks/`。
+## 技术摘要
 
-## 摘要
+完整实验显示，MOOCCube 课程注册序列平均长度仅 3.43，且测试目标强烈集中在头部课程。因此 MC、ItemKNN 和 SASRec 是非常强的基线。当前轻量 KG-SASRec 没有在整体 NDCG@10 上超过 SASRec，但在探索型样本上接近 SASRec，并能提供知识图谱路径解释。这个结果比“强行证明 KG 一定更好”更真实：课程知识图谱有解释和跨领域探索价值，但需要关系去噪、课程级先修建模和阶段自适应融合，才能稳定提升整体推荐精度。
 
-知识付费和在线课程平台课程数量快速增长，用户面对大量课程时容易出现选择困难。与普通商品推荐相比，课程推荐具有更强的学习路径依赖：用户通常会先学习基础课程，再学习进阶课程；同时，课程之间还存在知识点重合、同一教师、同一学校/机构、先修依赖等结构化关系。仅依赖热门度或共现关系的推荐方法难以刻画这种学习过程，仅依赖序列模型又可能忽略课程知识结构。
+## 研究问题
 
-本文以 MOOCCube 为实验数据，研究“给定用户历史学习课程序列，预测其下一门课程”的 Top-K 推荐任务。项目构建了包含课程、知识点、教师和类别节点的课程知识图谱，并实现 PopRec、ItemKNN、MC、GRU4Rec、SASRec、SR-GNN、LightGCN-KG 与 KG-SASRec 等模型。实验包括主模型对比、消融实验、长尾课程分析、用户历史长度分析、学习阶段分析、KG 权重敏感性分析、效率分析和可解释性案例分析。
+RQ1：学习行为是否存在探索和深化两类阶段？阶段建模是否改善下一门课程推荐？
 
-完整数据实验显示：在当前轻量实现和 MOOCCube 的课程注册序列上，MC、ItemKNN 和 SASRec 的整体指标高于 KG-SASRec；KG-SASRec 在探索型样本上相较 SASRec 有小幅改善，但在深化型样本和整体平均上受到知识点噪声、热门课程偏置与融合权重影响。该结果说明课程知识图谱确实提供了可解释信号，但简单线性融合不足以保证整体精度提升，未来需要更强的关系去噪、课程级先修建模和多行为信号融合。
+RQ2：课程知识图谱能否缓解长尾课程和短历史用户的推荐效果不足？
 
-## 1. 研究背景与问题动机
+RQ3：序列行为特征与课程知识图谱融合后，能否在准确性和可解释性上优于单一模型？
 
-知识付费平台和 MOOC 平台聚合了大量职业技能、学术进修和兴趣培养课程。用户在平台上并不是随机消费内容，而是沿着一定的学习路径逐步推进。例如，学习 Python 之后可能继续学习数据结构、机器学习或数据分析；学习摄影入门之后可能继续学习人像摄影或后期修图。这种“学习序列”不同于普通商品点击序列，因为它同时受到兴趣、能力、先修知识和阶段目标的影响。
+## 数据与实验规模
 
-本项目关注两个核心特征：
-
-第一，学习行为具有序列性和阶段性。用户有时会探索新领域，有时会在已有领域深化技能。推荐模型需要区分这两类学习阶段。
-
-第二，课程之间具有结构化知识关系。课程可通过共享知识点、同一教师、同一学校/机构、同主题类别、概念先修关系等方式连接成课程知识图谱。知识图谱有助于补充低频课程和短历史用户的语义信息。
-
-## 2. 研究问题
-
-本文围绕以下三个问题展开。
-
-RQ1：学习行为中是否存在“探索”和“深化”两类阶段？学习阶段建模是否能改善下一门课程推荐？
-
-RQ2：课程知识图谱能否缓解长尾课程和短历史用户推荐效果不足？
-
-RQ3：序列行为特征与课程知识图谱特征融合后，能否在准确性和可解释性上优于单一模型？
-
-## 3. 数据集与任务定义
-
-本项目使用完整 MOOCCube 数据集。数据来自清华大学知识工程实验室公开资源：
-
-- MOOCCube: <https://github.com/thukg/MOOCCube>
-- 数据文件本身不上传 GitHub，按课程要求只注明来源。
-
-本次实验解析的完整数据规模如下。
-
-| 指标 | 数值 |
-| --- | ---: |
-| 用户数 | 199,199 |
-| 课程数 | 706 |
-| 用户-课程交互数 | 682,753 |
-| 可构造 leave-one-out 评估的用户数 | 95,423 |
-| 知识图谱边数 | 511,172 |
-| 平均序列长度 | 3.4275 |
-| 稀疏度 | 0.995145 |
-
-推荐任务定义为：给定用户历史课程序列 `S_u=[c_1,c_2,...,c_t]`，预测用户下一门最可能学习的课程 `c_{t+1}`，并输出 Top-K 推荐列表。数据划分采用推荐系统常见的 leave-one-out 策略：
-
-- Train：每个用户除最后两门课程外的历史序列；
-- Validation：每个用户倒数第二门课程；
-- Test：每个用户最后一门课程。
-
-少于 3 门课程的用户无法构造 train/validation/test，因此只进入数据统计，不进入下一门课程预测评估。项目没有对用户或课程做抽样。
-
-## 4. 课程知识图谱构建
-
-知识图谱包含四类主要节点：
-
-| 节点类型 | 含义 |
+| Metric                 | Value                                    |
 | --- | --- |
-| Course | 课程 |
-| Concept | 知识点 |
-| Teacher | 教师 |
-| Category | 课程类别/学校机构标签 |
+| Source                 | official_mooccube_full:data/raw/MOOCCube |
+| Users                  | 199199                                   |
+| Courses                | 706                                      |
+| Interactions           | 682753                                   |
+| Evaluable users        | 95423                                    |
+| Knowledge graph edges  | 511172                                   |
+| Mean sequence length   | 3.4275                                   |
+| Median sequence length | 2.0                                      |
+| Sparsity               | 0.995145                                 |
 
-主要关系包括：
+## 全部图表索引
 
-| 关系 | 边数 |
-| --- | ---: |
-| concept_cooccur | 264,342 |
-| concept_parent | 114,475 |
-| same_category | 75,592 |
-| has_concept | 53,708 |
-| concept_prerequisite | 905 |
-| same_teacher | 738 |
-| has_category | 706 |
-| taught_by | 706 |
+README 按报告逻辑嵌入 `results/figures/` 下全部 PNG 图，图表目录如下。
 
-图谱构建代码会从 `course.json`、`user.json`、`course-concept.json`、`teacher-course.json`、`school-course.json`、`prerequisite-dependency.json` 等官方文件中解析课程、用户序列和关系。
+| figure_no | section | filename                         | title                   |
+| --- | --- | --- | --- |
+| 1         | 数据画像    | dataset_overview_cards.png       | 完整数据实验规模概览              |
+| 2         | 数据画像    | user_sequence_lengths.png        | 用户学习序列高度偏短              |
+| 3         | 数据画像    | sequence_length_segments.png     | 短历史用户占据主体               |
+| 4         | 数据画像    | course_long_tail.png             | 课程交互呈明显头部集中             |
+| 5         | 数据画像    | top_courses_by_interactions.png  | Top 课程解释了热门偏置来源         |
+| 6         | 数据画像    | category_distribution.png        | 类别覆盖不均衡                 |
+| 7         | 数据画像    | enrollment_timeline_monthly.png  | 注册行为横跨多个学期              |
+| 8         | 知识图谱    | kg_node_composition.png          | 知识图谱节点由概念主导             |
+| 9         | 知识图谱    | kg_relation_composition.png      | 图谱边集中在概念共现和概念层级         |
+| 10        | 知识图谱    | course_concept_distribution.png  | 课程概念数差异很大               |
+| 11        | 知识图谱    | concept_frequency_top20.png      | 高频泛化概念是 KG 噪声来源         |
+| 12        | 方法设计    | method_pipeline.png              | 实验流程从完整数据到分组诊断闭环        |
+| 13        | 方法设计    | data_split_protocol.png          | Leave-one-out 划分保证时间顺序  |
+| 14        | 方法设计    | stage_gate_mechanism.png         | 阶段门控试图区分探索和深化           |
+| 15        | 方法设计    | kg_schema.png                    | 课程知识图谱 schema           |
+| 16        | 实验结果    | model_comparison.png             | MC、ItemKNN、SASRec 构成强基线 |
+| 17        | 实验结果    | model_metric_heatmap.png         | 多指标热力图显示排序基本一致          |
+| 18        | 实验结果    | recall_ndcg_tradeoff.png         | 召回率和排序质量没有明显背离          |
+| 19        | 实验结果    | model_gap_vs_sasrec.png          | 相对 SASRec 的差值暴露 KG 融合损失 |
+| 20        | 实验结果    | ablation_ndcg.png                | 消融实验显示序列信号仍是主贡献         |
+| 21        | 实验结果    | relation_ablation_diagnostic.png | 关系级消融当前无法区分贡献           |
+| 22        | 分组诊断    | tail_recall.png                  | 长尾课程几乎无法被命中             |
+| 23        | 分组诊断    | tail_user_mix.png                | 测试目标主要落在头部课程            |
+| 24        | 分组诊断    | history_length_heatmap.png       | SASRec 在各历史长度组都保持领先     |
+| 25        | 分组诊断    | stage_analysis_ndcg.png          | KG 信号只在探索组接近 SASRec     |
+| 26        | 分组诊断    | stage_gain_vs_sasrec.png         | 探索组是 KG 融合最接近成功的场景      |
+| 27        | 鲁棒性     | kg_weight_sensitivity.png        | KG 权重越高，整体指标越低          |
+| 28        | 鲁棒性     | stage_gate_sensitivity.png       | 阶段门控未带来整体提升             |
+| 29        | 鲁棒性     | stage_gate_distribution.png      | 动态门控值集中在较窄区间            |
+| 30        | 鲁棒性     | efficiency_tradeoff.png          | MC 拥有最高效果/成本比           |
+| 31        | 鲁棒性     | training_time_by_model.png       | 训练成本跨度超过三个数量级           |
+| 32        | 解释案例    | interpretability_case_cards.png  | 有路径不等于有高质量因果解释          |
+| 33        | 解释案例    | attention_heatmap_case.png       | 多案例注意力近似热力图比单行图更可读      |
+| 34        | 解释案例    | kg_path_case.png                 | KG 路径图需要同时展示价值与噪声       |
 
-## 5. 方法设计
+## 一、数据画像：短序列和头部集中决定任务难度
 
-项目实现了 KG-SASRec 的轻量可复现版本。模型由三部分组成：
+#### 图 1 完整数据实验规模概览
 
-1. 序列编码器：使用 SASRec 编码用户历史课程序列。
-2. 知识图谱编码器：使用课程图谱邻居关系计算课程图谱得分。
-3. 学习阶段融合模块：根据历史课程与当前课程知识点重合度，动态调整序列信号和图谱信号的权重。
+![图 1 完整数据实验规模概览](results/figures/dataset_overview_cards.png)
 
-学习阶段中，探索度越高，说明用户近期课程与过去知识点差异更大；深化度越高，说明用户继续沿着已有知识路径学习。融合得分形式为：
+图注：完整数据包含 199k 用户、706 门课程和 682k 交互，评估样本为 95k 用户。
 
-```text
-score(u, i) = (1 - alpha_u) * score_seq(u, i) + alpha_u * score_kg(u, i)
-```
+#### 图 2 用户学习序列高度偏短
 
-其中 `alpha_u` 由学习阶段门控动态决定。为保证课程项目在本地 CPU 环境下可复现，深度序列模型对每个可评估用户构造一个 next-item 训练样本，不展开所有历史前缀；完整用户集合、课程集合和全候选排序评估不削减。
+![图 2 用户学习序列高度偏短](results/figures/user_sequence_lengths.png)
 
-## 6. 实验设计
+图注：大部分用户只有很短的课程历史，解释了简单转移模型很强。
 
-本项目完成以下目标实验。
+#### 图 3 短历史用户占据主体
 
-| 实验 | 输出文件 |
+![图 3 短历史用户占据主体](results/figures/sequence_length_segments.png)
+
+图注：短历史用户占多数，深度序列模型可利用的历史上下文有限。
+
+#### 图 4 课程交互呈明显头部集中
+
+![图 4 课程交互呈明显头部集中](results/figures/course_long_tail.png)
+
+图注：头部课程吸收大量交互，长尾推荐难度高。
+
+#### 图 5 Top 课程解释了热门偏置来源
+
+![图 5 Top 课程解释了热门偏置来源](results/figures/top_courses_by_interactions.png)
+
+图注：热门课程集中在少数高注册课程上，PopRec/MC 因此拥有强基线。
+
+#### 图 6 类别覆盖不均衡
+
+![图 6 类别覆盖不均衡](results/figures/category_distribution.png)
+
+图注：类别既影响 same_category 边，也影响不同主题课程的曝光机会。
+
+#### 图 7 注册行为横跨多个学期
+
+![图 7 注册行为横跨多个学期](results/figures/enrollment_timeline_monthly.png)
+
+图注：时间戳不是随机字段，leave-one-out 划分有时间顺序基础。
+
+## 二、知识图谱诊断：概念丰富但噪声明显
+
+#### 图 8 知识图谱节点由概念主导
+
+![图 8 知识图谱节点由概念主导](results/figures/kg_node_composition.png)
+
+图注：概念数量巨大，提供语义覆盖也带来噪声风险。
+
+#### 图 9 图谱边集中在概念共现和概念层级
+
+![图 9 图谱边集中在概念共现和概念层级](results/figures/kg_relation_composition.png)
+
+图注：课程推荐真正需要的课程级约束边不足。
+
+#### 图 10 课程概念数差异很大
+
+![图 10 课程概念数差异很大](results/figures/course_concept_distribution.png)
+
+图注：概念数量分布提示 KG 需要去噪和归一化。
+
+#### 图 11 高频泛化概念是 KG 噪声来源
+
+![图 11 高频泛化概念是 KG 噪声来源](results/figures/concept_frequency_top20.png)
+
+图注：泛化概念解释了 KG 融合未稳定提升整体精度。
+
+## 三、方法设计：完整数据、时序划分和阶段门控
+
+#### 图 12 实验流程从完整数据到分组诊断闭环
+
+![图 12 实验流程从完整数据到分组诊断闭环](results/figures/method_pipeline.png)
+
+图注：项目不只跑主表，还包含数据、KG、分组、敏感性和解释诊断。
+
+#### 图 13 Leave-one-out 划分保证时间顺序
+
+![图 13 Leave-one-out 划分保证时间顺序](results/figures/data_split_protocol.png)
+
+图注：评估任务是下一门课程预测，而不是随机分类。
+
+#### 图 14 阶段门控试图区分探索和深化
+
+![图 14 阶段门控试图区分探索和深化](results/figures/stage_gate_mechanism.png)
+
+图注：门控设计合理但实验显示当前函数还不够稳定。
+
+#### 图 15 课程知识图谱 schema
+
+![图 15 课程知识图谱 schema](results/figures/kg_schema.png)
+
+图注：图谱提供可解释路径，但关系质量决定融合收益。
+
+## 四、主实验结果：强基线压过轻量 KG 融合
+
+#### 图 16 MC、ItemKNN、SASRec 构成强基线
+
+![图 16 MC、ItemKNN、SASRec 构成强基线](results/figures/model_comparison.png)
+
+图注：KG-SASRec 没有在整体 NDCG@10 上超过 SASRec。
+
+#### 图 17 多指标热力图显示排序基本一致
+
+![图 17 多指标热力图显示排序基本一致](results/figures/model_metric_heatmap.png)
+
+图注：主结论不是单个指标偶然造成。
+
+#### 图 18 召回率和排序质量没有明显背离
+
+![图 18 召回率和排序质量没有明显背离](results/figures/recall_ndcg_tradeoff.png)
+
+图注：KG-SASRec 在 Recall@10 接近 SR-GNN，但排序质量低于 SASRec。
+
+#### 图 19 相对 SASRec 的差值暴露 KG 融合损失
+
+![图 19 相对 SASRec 的差值暴露 KG 融合损失](results/figures/model_gap_vs_sasrec.png)
+
+图注：知识图谱信号在当前融合方式下拉低整体排序指标。
+
+#### 图 20 消融实验显示序列信号仍是主贡献
+
+![图 20 消融实验显示序列信号仍是主贡献](results/figures/ablation_ndcg.png)
+
+图注：KG 模块没有稳定提升整体指标，是论文需要正视的负结果。
+
+#### 图 21 关系级消融当前无法区分贡献
+
+![图 21 关系级消融当前无法区分贡献](results/figures/relation_ablation_diagnostic.png)
+
+图注：这是实现和方法设计的真实局限，应在报告中说明。
+
+主模型对比表：
+
+| Model       | Recall@10 | NDCG@10  | MRR      |
+| --- | --- | --- | --- |
+| MC          | 0.335003  | 0.186380 | 0.158952 |
+| ItemKNN     | 0.320772  | 0.180025 | 0.153905 |
+| SASRec      | 0.306635  | 0.172644 | 0.148567 |
+| SR-GNN      | 0.258156  | 0.133862 | 0.111922 |
+| KG-SASRec   | 0.259581  | 0.131508 | 0.110038 |
+| GRU4Rec     | 0.230081  | 0.120658 | 0.102954 |
+| PopRec      | 0.227608  | 0.118695 | 0.100747 |
+| LightGCN-KG | 0.227209  | 0.118576 | 0.100683 |
+
+## 五、分组诊断：长尾、短历史和学习阶段
+
+#### 图 22 长尾课程几乎无法被命中
+
+![图 22 长尾课程几乎无法被命中](results/figures/tail_recall.png)
+
+图注：知识图谱未能缓解长尾命中问题。
+
+#### 图 23 测试目标主要落在头部课程
+
+![图 23 测试目标主要落在头部课程](results/figures/tail_user_mix.png)
+
+图注：整体指标对长尾改善不敏感，需要单独分组报告。
+
+#### 图 24 SASRec 在各历史长度组都保持领先
+
+![图 24 SASRec 在各历史长度组都保持领先](results/figures/history_length_heatmap.png)
+
+图注：当前 KG 融合没有解决短历史用户问题。
+
+#### 图 25 KG 信号只在探索组接近 SASRec
+
+![图 25 KG 信号只在探索组接近 SASRec](results/figures/stage_analysis_ndcg.png)
+
+图注：KG-SASRec 对探索型样本略有价值，但深化阶段被 SASRec 拉开。
+
+#### 图 26 探索组是 KG 融合最接近成功的场景
+
+![图 26 探索组是 KG 融合最接近成功的场景](results/figures/stage_gain_vs_sasrec.png)
+
+图注：后续应在探索阶段增强 KG，在深化阶段回退到序列模型。
+
+## 六、鲁棒性与效率：KG 权重、门控和训练成本
+
+#### 图 27 KG 权重越高，整体指标越低
+
+![图 27 KG 权重越高，整体指标越低](results/figures/kg_weight_sensitivity.png)
+
+图注：当前 KG 信号应被谨慎使用，不能简单加权增强。
+
+#### 图 28 阶段门控未带来整体提升
+
+![图 28 阶段门控未带来整体提升](results/figures/stage_gate_sensitivity.png)
+
+图注：当前阶段门控是一个待改进模块，而非已验证增益。
+
+#### 图 29 动态门控值集中在较窄区间
+
+![图 29 动态门控值集中在较窄区间](results/figures/stage_gate_distribution.png)
+
+图注：门控没有拉开足够差异，是效果不佳的原因之一。
+
+#### 图 30 MC 拥有最高效果/成本比
+
+![图 30 MC 拥有最高效果/成本比](results/figures/efficiency_tradeoff.png)
+
+图注：课程项目应把简单模型作为强基线，而不能只堆复杂模型。
+
+#### 图 31 训练成本跨度超过三个数量级
+
+![图 31 训练成本跨度超过三个数量级](results/figures/training_time_by_model.png)
+
+图注：效率分析是课程项目中选择可复现方案的重要依据。
+
+KG 权重敏感性：
+
+| Parameter  | Value | Recall@10          | NDCG@10            | Observation                                                     |
+| --- | --- | --- | --- | --- |
+| kg_alpha   | 0.0   | 0.3066346687905432 | 0.1726441640490917 | Higher values rely more on knowledge graph signals.             |
+| kg_alpha   | 0.1   | 0.3048007293839012 | 0.1610794379737448 | Higher values rely more on knowledge graph signals.             |
+| kg_alpha   | 0.3   | 0.2741687014661035 | 0.1383865272732408 | Higher values rely more on knowledge graph signals.             |
+| kg_alpha   | 0.5   | 0.2482210787755572 | 0.1270349878948497 | Higher values rely more on knowledge graph signals.             |
+| kg_alpha   | 0.7   | 0.236682979994341  | 0.1221348869778134 | Higher values rely more on knowledge graph signals.             |
+| kg_alpha   | 1.0   | 0.227209373002316  | 0.118575975510482  | Higher values rely more on knowledge graph signals.             |
+| stage_gate | False | 0.2666757490332519 | 0.1344566032829929 | Dynamic gate distinguishes exploration and deepening histories. |
+| stage_gate | True  | 0.2595810234429854 | 0.1315082094050219 | Dynamic gate distinguishes exploration and deepening histories. |
+
+## 七、可解释性案例：路径能解释，也暴露噪声
+
+#### 图 32 有路径不等于有高质量因果解释
+
+![图 32 有路径不等于有高质量因果解释](results/figures/interpretability_case_cards.png)
+
+图注：当前解释能给出线索，但共享概念质量参差不齐。
+
+#### 图 33 多案例注意力近似热力图比单行图更可读
+
+![图 33 多案例注意力近似热力图比单行图更可读](results/figures/attention_heatmap_case.png)
+
+图注：部分命中依赖极弱的概念重合，解释质量需要人工审查。
+
+#### 图 34 KG 路径图需要同时展示价值与噪声
+
+![图 34 KG 路径图需要同时展示价值与噪声](results/figures/kg_path_case.png)
+
+图注：解释路径可读性提高后，更容易发现共享概念泛化问题。
+
+## 关键结论
+
+1. MC、ItemKNN、SASRec 是完整 MOOCCube 上的强基线，不能把它们当作形式对照。
+2. 轻量 KG-SASRec 当前没有整体超过 SASRec，主要原因是图谱中泛化概念过多、课程级先修边少、阶段门控区分度不足。
+3. KG 在探索型样本和可解释路径上仍有价值，后续应做概念去噪、关系加权和阶段自适应回退。
+4. 分组图表比单一主表更重要：长尾课程和短历史用户几乎没有被 KG 解决，必须作为局限写入报告。
+
+## 交付文件
+
+| 文件 | 内容 |
 | --- | --- |
-| 数据统计与可视化 | `results/tables/dataset_stats.csv`, `results/figures/user_sequence_lengths.png`, `results/figures/course_long_tail.png` |
-| 知识图谱统计与 schema | `results/tables/kg_stats.csv`, `results/figures/kg_schema.png` |
-| 主模型对比 | `results/tables/main_comparison.csv`, `results/figures/model_comparison.png` |
-| 消融实验 | `results/tables/ablation.csv`, `results/figures/ablation_ndcg.png` |
-| 长尾课程实验 | `results/tables/tail_analysis.csv`, `results/figures/tail_recall.png` |
-| 用户历史长度实验 | `results/tables/history_length_analysis.csv` |
-| 学习阶段实验 | `results/tables/stage_analysis.csv`, `results/figures/stage_gate_distribution.png` |
-| KG 权重敏感性 | `results/tables/sensitivity.csv`, `results/figures/kg_weight_sensitivity.png` |
-| 效率与资源消耗 | `results/tables/efficiency.csv`, `results/figures/efficiency_tradeoff.png` |
-| 可解释性案例 | `results/tables/interpretability_cases.csv`, `results/figures/attention_heatmap_case.png`, `results/figures/kg_path_case.png` |
+| `docs/final_report.md` | 中文正式报告，含全部图表和实验解释 |
+| `docs/final_report.html` | 静态 HTML 报告，便于浏览 |
+| `notebooks/01_data_preprocessing.ipynb` | 数据预处理、完整数据统计与数据画像 |
+| `notebooks/02_kg_construction.ipynb` | 知识图谱构建与 KG 诊断 |
+| `notebooks/03_baselines.ipynb` | 基线模型与主实验对比 |
+| `notebooks/04_kg_sasrec.ipynb` | KG-SASRec 方法、消融与门控 |
+| `notebooks/05_experiments.ipynb` | 长尾、历史长度、阶段、敏感性和效率实验 |
+| `notebooks/06_visualization.ipynb` | 图表目录、全部图表复现与视觉 QA |
+| `results/tables/` | 所有实验表和派生分析表 |
+| `results/figures/` | README/报告嵌入的全部 PNG 图 |
+| `results/figures_svg/` | 同步导出的 SVG 矢量图 |
 
-## 7. 主要实验结果
-
-### 7.1 全部论文图表
-
-以下图片全部来自完整 MOOCCube 实验输出目录 `results/figures/`，README 中按论文叙述顺序完整嵌入，便于直接作为课程报告阅读。
-
-#### 图 1 用户序列长度分布
-
-![用户序列长度分布](results/figures/user_sequence_lengths.png)
-
-该图说明 MOOCCube 用户课程序列整体偏短，短序列用户占比较高，这也是 MC、ItemKNN 等局部转移模型表现较强的重要原因。
-
-#### 图 2 课程长尾分布
-
-![课程长尾分布](results/figures/course_long_tail.png)
-
-该图显示课程注册次数存在明显头部集中现象。长尾课程样本少，使得长尾推荐成为本任务的核心难点之一。
-
-#### 图 3 课程类别分布
-
-![课程类别分布](results/figures/category_distribution.png)
-
-类别分布图展示了课程主题/机构标签的集中程度。知识图谱中的 `same_category` 边即由这些类别信息生成。
-
-#### 图 4 课程知识图谱 schema
-
-![课程知识图谱 schema](results/figures/kg_schema.png)
-
-该图展示课程、知识点、教师和类别之间的主要关系，是 KG-SASRec 中图谱信号的来源。
-
-#### 图 5 主模型对比
-
-![主模型对比](results/figures/model_comparison.png)
-
-主模型对比图展示各模型在 Recall@10、NDCG@10 和 MRR 上的表现。完整数据上 MC、ItemKNN 和 SASRec 构成强基线。
-
-#### 图 6 消融实验
-
-![消融实验](results/figures/ablation_ndcg.png)
-
-消融图表明，当前轻量 KG 融合未能稳定提升整体 NDCG，去除 KG 后的 SASRec 反而更强。
-
-#### 图 7 长尾课程 Recall
-
-![长尾课程 Recall](results/figures/tail_recall.png)
-
-长尾分析显示，Middle/Tail 课程的命中率普遍较低，说明推荐结果仍然受头部课程强烈影响。
-
-#### 图 8 学习阶段门控分布
-
-![学习阶段门控分布](results/figures/stage_gate_distribution.png)
-
-该图展示不同用户样本的 KG 融合权重分布，用于分析探索型和深化型学习阶段的差异。
-
-#### 图 9 KG 权重敏感性
-
-![KG 权重敏感性](results/figures/kg_weight_sensitivity.png)
-
-敏感性曲线显示 KG 权重越高，整体 NDCG@10 越低，说明当前 KG 信号需要更精细的去噪和关系选择。
-
-#### 图 10 效率与效果权衡
-
-![效率与效果权衡](results/figures/efficiency_tradeoff.png)
-
-效率图展示各模型训练时间与 NDCG@10 的关系，MC 在本数据上具有很高的效果/成本比。
-
-#### 图 11 注意力热力图案例
-
-![注意力热力图案例](results/figures/attention_heatmap_case.png)
-
-注意力热力图用于观察 SASRec/KG-SASRec 对历史课程位置的关注程度。
-
-#### 图 12 知识图谱路径案例
-
-![知识图谱路径案例](results/figures/kg_path_case.png)
-
-路径图展示历史课程、推荐课程和共享知识点之间的连接，体现知识图谱在推荐解释方面的价值。
-
-### 7.2 主模型对比表
-
-主模型对比结果如下。
-
-| Model | Recall@10 | NDCG@10 | MRR |
-| --- | ---: | ---: | ---: |
-| MC | 0.335003 | 0.186380 | 0.158952 |
-| ItemKNN | 0.320772 | 0.180025 | 0.153905 |
-| SASRec | 0.306635 | 0.172644 | 0.148567 |
-| SR-GNN | 0.258156 | 0.133862 | 0.111922 |
-| KG-SASRec | 0.259581 | 0.131508 | 0.110038 |
-| GRU4Rec | 0.230081 | 0.120658 | 0.102954 |
-| PopRec | 0.227608 | 0.118695 | 0.100747 |
-| LightGCN-KG | 0.227209 | 0.118576 | 0.100683 |
-
-结果表明，MOOCCube 的课程注册序列较短，平均序列长度仅为 3.43，MC 和 ItemKNN 这类基于局部转移与共现的模型表现很强。SASRec 作为深度序列模型也有较好表现。KG-SASRec 未在整体指标上超过 SASRec，说明简单课程知识图谱融合在完整 MOOCCube 上并非自动带来精度收益。
-
-学习阶段实验显示：
-
-| Model | Explore NDCG@10 | Mixed NDCG@10 | Deepen NDCG@10 |
-| --- | ---: | ---: | ---: |
-| GRU4Rec | 0.067524 | 0.092426 | 0.198410 |
-| SASRec | 0.064243 | 0.137562 | 0.310011 |
-| KG-SASRec | 0.067493 | 0.108394 | 0.214892 |
-
-KG-SASRec 在探索型样本上的 NDCG@10 略高于 SASRec，但在混合型和深化型样本上低于 SASRec。这说明 KG 信号更可能帮助用户跳转到新领域，但当前融合方式会削弱强序列模式。
-
-敏感性分析显示，当 KG 权重从 0 增加到 1 时，NDCG@10 从 0.172644 下降到 0.118576，说明当前课程知识图谱信号噪声较大，不能简单提高 KG 权重。阶段门控相比固定权重也没有带来整体提升，后续需要更细粒度的关系选择和先修路径建模。
-
-## 8. 结论与局限
-
-本项目完成了完整 MOOCCube 数据上的课程推荐实验，并系统比较了传统推荐、序列推荐、图推荐和知识图谱增强推荐方法。实验结论并非简单证明 KG-SASRec 全面优于所有基线，而是揭示了在线课程推荐中的真实挑战：
-
-1. 在短序列、强热门偏置场景下，MC、ItemKNN 和 SASRec 是非常强的基线。
-2. 课程知识图谱能提供解释路径和探索型推荐信号，但轻量线性融合不足以保证整体精度提升。
-3. 当前 KG 中大量知识点来自视频字幕和概念抽取，可能存在噪声；课程级先修关系较少，导致图谱对下一门课程预测的直接约束不足。
-4. 后续可引入视频观看、练习成绩、学习完成度、课程文本编码和更严格的课程级先修关系，从而提升 KG-SASRec 的有效性。
-
-## 9. Notebook 与报告文件
-
-本项目不再只提供一个总 notebook，而是按课程实验流程拆分为 6 个 notebook：
-
-| Notebook | 内容 |
-| --- | --- |
-| `notebooks/01_data_preprocessing.ipynb` | 数据来源、字段、完整数据统计、序列长度和长尾分布 |
-| `notebooks/02_kg_construction.ipynb` | 知识图谱构建、节点边统计、KG schema |
-| `notebooks/03_baselines.ipynb` | PopRec、ItemKNN、MC、GRU4Rec、SASRec、SR-GNN、LightGCN-KG 主对比 |
-| `notebooks/04_kg_sasrec.ipynb` | KG-SASRec 方法、消融实验、学习阶段门控 |
-| `notebooks/05_experiments.ipynb` | 长尾、历史长度、学习阶段、敏感性、效率实验 |
-| `notebooks/06_visualization.ipynb` | 所有论文图表与可解释性案例 |
-
-完整中文论文报告见：
-
-```text
-docs/final_report.md
-```
-
-## 10. 复现命令
-
-数据集不进入 GitHub。将完整 `MOOCCube.zip` 放在本地某个目录后运行：
+## 复现命令
 
 ```bash
 pip install -r requirements.txt
 pip install -e .
 
-python scripts/run_experiments.py --mooccube-raw /path/to/mooccube_parent_dir --output-dir results
-python scripts/create_course_notebooks.py --results-dir results
+# 若需要重跑完整实验，数据集目录中应包含 MOOCCube.zip 或解压后的 MOOCCube
+python scripts/run_experiments.py --mooccube-raw data/raw --output-dir results --seed 2026 --hidden-dim 64 --max-seq-len 50 --gru-epochs 3 --sasrec-epochs 3 --kg-alpha 0.35
+
+# 不重训模型，仅从完整数据缓存和结果表重建图表、报告和 notebooks
+python scripts/rebuild_report_assets.py --data-dir data/processed/mooccube_full --results-dir results
+python scripts/render_report_docs.py --results-dir results
+python scripts/create_course_notebooks.py --results-dir results --output-dir notebooks
+python -m jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
 ```
 
-如果只需要查看已经生成的结果，直接打开 `results/`、`docs/final_report.md` 和 `notebooks/` 即可。
+数据集和 `data/raw/`、`data/processed/` 不进入 GitHub；结果图表、报告和 notebooks 已保留在仓库中。

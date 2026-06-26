@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>面向知识付费平台的个性化课程推荐研究：融合学习阶段感知序列建模与课程知识图谱</title>
+  <style>
+    body { margin: 0; background: #f7f8fb; color: #1f2430; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", Arial, sans-serif; line-height: 1.65; }
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; background: #fff; }
+    h1 { font-size: 30px; line-height: 1.25; margin: 0 0 24px; }
+    h2 { font-size: 22px; margin: 42px 0 16px; border-top: 1px solid #e6e8f0; padding-top: 28px; }
+    h4 { font-size: 16px; margin: 28px 0 10px; }
+    p { margin: 10px 0; }
+    figure { margin: 18px 0 30px; }
+    img { width: 100%; height: auto; border: 1px solid #e6e8f0; background: #fcfcfd; }
+    figcaption { color: #6f768a; font-size: 13px; margin-top: 6px; }
+    pre { white-space: pre-wrap; overflow-x: auto; background: #f4f5f7; padding: 10px 12px; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 14px; }
+    th, td { border: 1px solid #e6e8f0; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f4f5f7; }
+  </style>
+</head>
+<body><main>
+<h1>面向知识付费平台的个性化课程推荐研究：融合学习阶段感知序列建模与课程知识图谱</h1>
+
+<h2>技术摘要</h2>
+
+<p>本文使用完整 MOOCCube 数据集研究在线课程下一门推荐问题。实验没有抽样用户或课程，采用 leave-one-out 划分，对 95,423 名可评估用户进行全候选课程排序评估。主要结论是：在该数据集平均序列长度仅 3.43、目标课程高度头部集中的条件下，MC、ItemKNN 和 SASRec 是强基线；当前轻量 KG-SASRec 没有在整体指标上超过 SASRec，但在探索型样本上接近 SASRec，并提供可解释路径。负结果说明课程知识图谱不是简单加权即可提升推荐精度，真正有效的方案需要概念去噪、关系类型建模和阶段自适应融合。</p>
+
+<h2>1. 关键发现与视觉证据</h2>
+
+<h4>图 1 完整数据实验规模概览</h4>
+
+<figure><img src="../results/figures/dataset_overview_cards.png" alt="图 1 完整数据实验规模概览"><figcaption>图 1 完整数据实验规模概览</figcaption></figure>
+
+<p>图注：完整数据包含 199k 用户、706 门课程和 682k 交互，评估样本为 95k 用户。</p>
+
+<h4>图 2 用户学习序列高度偏短</h4>
+
+<figure><img src="../results/figures/user_sequence_lengths.png" alt="图 2 用户学习序列高度偏短"><figcaption>图 2 用户学习序列高度偏短</figcaption></figure>
+
+<p>图注：大部分用户只有很短的课程历史，解释了简单转移模型很强。</p>
+
+<h4>图 3 短历史用户占据主体</h4>
+
+<figure><img src="../results/figures/sequence_length_segments.png" alt="图 3 短历史用户占据主体"><figcaption>图 3 短历史用户占据主体</figcaption></figure>
+
+<p>图注：短历史用户占多数，深度序列模型可利用的历史上下文有限。</p>
+
+<h4>图 4 课程交互呈明显头部集中</h4>
+
+<figure><img src="../results/figures/course_long_tail.png" alt="图 4 课程交互呈明显头部集中"><figcaption>图 4 课程交互呈明显头部集中</figcaption></figure>
+
+<p>图注：头部课程吸收大量交互，长尾推荐难度高。</p>
+
+<h4>图 5 Top 课程解释了热门偏置来源</h4>
+
+<figure><img src="../results/figures/top_courses_by_interactions.png" alt="图 5 Top 课程解释了热门偏置来源"><figcaption>图 5 Top 课程解释了热门偏置来源</figcaption></figure>
+
+<p>图注：热门课程集中在少数高注册课程上，PopRec/MC 因此拥有强基线。</p>
+
+<h4>图 6 类别覆盖不均衡</h4>
+
+<figure><img src="../results/figures/category_distribution.png" alt="图 6 类别覆盖不均衡"><figcaption>图 6 类别覆盖不均衡</figcaption></figure>
+
+<p>图注：类别既影响 same_category 边，也影响不同主题课程的曝光机会。</p>
+
+<h4>图 7 注册行为横跨多个学期</h4>
+
+<figure><img src="../results/figures/enrollment_timeline_monthly.png" alt="图 7 注册行为横跨多个学期"><figcaption>图 7 注册行为横跨多个学期</figcaption></figure>
+
+<p>图注：时间戳不是随机字段，leave-one-out 划分有时间顺序基础。</p>
+
+<h4>图 8 知识图谱节点由概念主导</h4>
+
+<figure><img src="../results/figures/kg_node_composition.png" alt="图 8 知识图谱节点由概念主导"><figcaption>图 8 知识图谱节点由概念主导</figcaption></figure>
+
+<p>图注：概念数量巨大，提供语义覆盖也带来噪声风险。</p>
+
+<h4>图 9 图谱边集中在概念共现和概念层级</h4>
+
+<figure><img src="../results/figures/kg_relation_composition.png" alt="图 9 图谱边集中在概念共现和概念层级"><figcaption>图 9 图谱边集中在概念共现和概念层级</figcaption></figure>
+
+<p>图注：课程推荐真正需要的课程级约束边不足。</p>
+
+<h4>图 10 课程概念数差异很大</h4>
+
+<figure><img src="../results/figures/course_concept_distribution.png" alt="图 10 课程概念数差异很大"><figcaption>图 10 课程概念数差异很大</figcaption></figure>
+
+<p>图注：概念数量分布提示 KG 需要去噪和归一化。</p>
+
+<h4>图 11 高频泛化概念是 KG 噪声来源</h4>
+
+<figure><img src="../results/figures/concept_frequency_top20.png" alt="图 11 高频泛化概念是 KG 噪声来源"><figcaption>图 11 高频泛化概念是 KG 噪声来源</figcaption></figure>
+
+<p>图注：泛化概念解释了 KG 融合未稳定提升整体精度。</p>
+
+<h4>图 16 MC、ItemKNN、SASRec 构成强基线</h4>
+
+<figure><img src="../results/figures/model_comparison.png" alt="图 16 MC、ItemKNN、SASRec 构成强基线"><figcaption>图 16 MC、ItemKNN、SASRec 构成强基线</figcaption></figure>
+
+<p>图注：KG-SASRec 没有在整体 NDCG@10 上超过 SASRec。</p>
+
+<h4>图 17 多指标热力图显示排序基本一致</h4>
+
+<figure><img src="../results/figures/model_metric_heatmap.png" alt="图 17 多指标热力图显示排序基本一致"><figcaption>图 17 多指标热力图显示排序基本一致</figcaption></figure>
+
+<p>图注：主结论不是单个指标偶然造成。</p>
+
+<h4>图 18 召回率和排序质量没有明显背离</h4>
+
+<figure><img src="../results/figures/recall_ndcg_tradeoff.png" alt="图 18 召回率和排序质量没有明显背离"><figcaption>图 18 召回率和排序质量没有明显背离</figcaption></figure>
+
+<p>图注：KG-SASRec 在 Recall@10 接近 SR-GNN，但排序质量低于 SASRec。</p>
+
+<h4>图 19 相对 SASRec 的差值暴露 KG 融合损失</h4>
+
+<figure><img src="../results/figures/model_gap_vs_sasrec.png" alt="图 19 相对 SASRec 的差值暴露 KG 融合损失"><figcaption>图 19 相对 SASRec 的差值暴露 KG 融合损失</figcaption></figure>
+
+<p>图注：知识图谱信号在当前融合方式下拉低整体排序指标。</p>
+
+<h4>图 20 消融实验显示序列信号仍是主贡献</h4>
+
+<figure><img src="../results/figures/ablation_ndcg.png" alt="图 20 消融实验显示序列信号仍是主贡献"><figcaption>图 20 消融实验显示序列信号仍是主贡献</figcaption></figure>
+
+<p>图注：KG 模块没有稳定提升整体指标，是论文需要正视的负结果。</p>
+
+<h4>图 21 关系级消融当前无法区分贡献</h4>
+
+<figure><img src="../results/figures/relation_ablation_diagnostic.png" alt="图 21 关系级消融当前无法区分贡献"><figcaption>图 21 关系级消融当前无法区分贡献</figcaption></figure>
+
+<p>图注：这是实现和方法设计的真实局限，应在报告中说明。</p>
+
+<h4>图 22 长尾课程几乎无法被命中</h4>
+
+<figure><img src="../results/figures/tail_recall.png" alt="图 22 长尾课程几乎无法被命中"><figcaption>图 22 长尾课程几乎无法被命中</figcaption></figure>
+
+<p>图注：知识图谱未能缓解长尾命中问题。</p>
+
+<h4>图 23 测试目标主要落在头部课程</h4>
+
+<figure><img src="../results/figures/tail_user_mix.png" alt="图 23 测试目标主要落在头部课程"><figcaption>图 23 测试目标主要落在头部课程</figcaption></figure>
+
+<p>图注：整体指标对长尾改善不敏感，需要单独分组报告。</p>
+
+<h4>图 24 SASRec 在各历史长度组都保持领先</h4>
+
+<figure><img src="../results/figures/history_length_heatmap.png" alt="图 24 SASRec 在各历史长度组都保持领先"><figcaption>图 24 SASRec 在各历史长度组都保持领先</figcaption></figure>
+
+<p>图注：当前 KG 融合没有解决短历史用户问题。</p>
+
+<h4>图 25 KG 信号只在探索组接近 SASRec</h4>
+
+<figure><img src="../results/figures/stage_analysis_ndcg.png" alt="图 25 KG 信号只在探索组接近 SASRec"><figcaption>图 25 KG 信号只在探索组接近 SASRec</figcaption></figure>
+
+<p>图注：KG-SASRec 对探索型样本略有价值，但深化阶段被 SASRec 拉开。</p>
+
+<h4>图 26 探索组是 KG 融合最接近成功的场景</h4>
+
+<figure><img src="../results/figures/stage_gain_vs_sasrec.png" alt="图 26 探索组是 KG 融合最接近成功的场景"><figcaption>图 26 探索组是 KG 融合最接近成功的场景</figcaption></figure>
+
+<p>图注：后续应在探索阶段增强 KG，在深化阶段回退到序列模型。</p>
+
+<h4>图 27 KG 权重越高，整体指标越低</h4>
+
+<figure><img src="../results/figures/kg_weight_sensitivity.png" alt="图 27 KG 权重越高，整体指标越低"><figcaption>图 27 KG 权重越高，整体指标越低</figcaption></figure>
+
+<p>图注：当前 KG 信号应被谨慎使用，不能简单加权增强。</p>
+
+<h4>图 28 阶段门控未带来整体提升</h4>
+
+<figure><img src="../results/figures/stage_gate_sensitivity.png" alt="图 28 阶段门控未带来整体提升"><figcaption>图 28 阶段门控未带来整体提升</figcaption></figure>
+
+<p>图注：当前阶段门控是一个待改进模块，而非已验证增益。</p>
+
+<h4>图 29 动态门控值集中在较窄区间</h4>
+
+<figure><img src="../results/figures/stage_gate_distribution.png" alt="图 29 动态门控值集中在较窄区间"><figcaption>图 29 动态门控值集中在较窄区间</figcaption></figure>
+
+<p>图注：门控没有拉开足够差异，是效果不佳的原因之一。</p>
+
+<h4>图 30 MC 拥有最高效果/成本比</h4>
+
+<figure><img src="../results/figures/efficiency_tradeoff.png" alt="图 30 MC 拥有最高效果/成本比"><figcaption>图 30 MC 拥有最高效果/成本比</figcaption></figure>
+
+<p>图注：课程项目应把简单模型作为强基线，而不能只堆复杂模型。</p>
+
+<h4>图 31 训练成本跨度超过三个数量级</h4>
+
+<figure><img src="../results/figures/training_time_by_model.png" alt="图 31 训练成本跨度超过三个数量级"><figcaption>图 31 训练成本跨度超过三个数量级</figcaption></figure>
+
+<p>图注：效率分析是课程项目中选择可复现方案的重要依据。</p>
+
+<h4>图 32 有路径不等于有高质量因果解释</h4>
+
+<figure><img src="../results/figures/interpretability_case_cards.png" alt="图 32 有路径不等于有高质量因果解释"><figcaption>图 32 有路径不等于有高质量因果解释</figcaption></figure>
+
+<p>图注：当前解释能给出线索，但共享概念质量参差不齐。</p>
+
+<h4>图 33 多案例注意力近似热力图比单行图更可读</h4>
+
+<figure><img src="../results/figures/attention_heatmap_case.png" alt="图 33 多案例注意力近似热力图比单行图更可读"><figcaption>图 33 多案例注意力近似热力图比单行图更可读</figcaption></figure>
+
+<p>图注：部分命中依赖极弱的概念重合，解释质量需要人工审查。</p>
+
+<h4>图 34 KG 路径图需要同时展示价值与噪声</h4>
+
+<figure><img src="../results/figures/kg_path_case.png" alt="图 34 KG 路径图需要同时展示价值与噪声"><figcaption>图 34 KG 路径图需要同时展示价值与噪声</figcaption></figure>
+
+<p>图注：解释路径可读性提高后，更容易发现共享概念泛化问题。</p>
+
+<h2>2. 研究范围、数据和指标定义</h2>
+
+<p>推荐任务定义为：给定用户历史课程序列 `S_u=[c_1,c_2,...,c_t]`，预测其下一门课程 `c_{t+1}`，输出 Top-K 推荐列表。实验采用全候选排序，不使用负采样评估。指标包括 Recall@5/10/20、NDCG@5/10/20 和 MRR。</p>
+
+<p>完整数据统计：</p>
+
+<table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
+<tr><td>Source</td><td>official_mooccube_full:data/raw/MOOCCube</td></tr>
+<tr><td>Users</td><td>199199</td></tr>
+<tr><td>Courses</td><td>706</td></tr>
+<tr><td>Interactions</td><td>682753</td></tr>
+<tr><td>Evaluable users</td><td>95423</td></tr>
+<tr><td>Knowledge graph edges</td><td>511172</td></tr>
+<tr><td>Mean sequence length</td><td>3.4275</td></tr>
+<tr><td>Median sequence length</td><td>2.0</td></tr>
+<tr><td>Sparsity</td><td>0.995145</td></tr>
+</tbody></table>
+
+<p>KG 统计：</p>
+
+<table><thead><tr><th>Type</th><th>Count</th></tr></thead><tbody>
+<tr><td>course_nodes</td><td>706</td></tr>
+<tr><td>concept_nodes</td><td>114843</td></tr>
+<tr><td>teacher_nodes</td><td>525</td></tr>
+<tr><td>category_nodes</td><td>141</td></tr>
+<tr><td>edge_concept_cooccur</td><td>264342</td></tr>
+<tr><td>edge_concept_parent</td><td>114475</td></tr>
+<tr><td>edge_concept_prerequisite</td><td>905</td></tr>
+<tr><td>edge_has_category</td><td>706</td></tr>
+<tr><td>edge_has_concept</td><td>53708</td></tr>
+<tr><td>edge_same_category</td><td>75592</td></tr>
+<tr><td>edge_same_teacher</td><td>738</td></tr>
+<tr><td>edge_taught_by</td><td>706</td></tr>
+</tbody></table>
+
+<p>数据划分采用 leave-one-out：最后一门课程作为测试目标，倒数第二门课程作为验证目标，其余课程作为训练历史。少于 3 门课程的用户无法构造完整 train/validation/test，因此只进入数据画像，不进入下一门预测评估。</p>
+
+<h2>3. 方法和实验设计</h2>
+
+<h4>图 12 实验流程从完整数据到分组诊断闭环</h4>
+
+<figure><img src="../results/figures/method_pipeline.png" alt="图 12 实验流程从完整数据到分组诊断闭环"><figcaption>图 12 实验流程从完整数据到分组诊断闭环</figcaption></figure>
+
+<p>图注：项目不只跑主表，还包含数据、KG、分组、敏感性和解释诊断。</p>
+
+<h4>图 13 Leave-one-out 划分保证时间顺序</h4>
+
+<figure><img src="../results/figures/data_split_protocol.png" alt="图 13 Leave-one-out 划分保证时间顺序"><figcaption>图 13 Leave-one-out 划分保证时间顺序</figcaption></figure>
+
+<p>图注：评估任务是下一门课程预测，而不是随机分类。</p>
+
+<h4>图 14 阶段门控试图区分探索和深化</h4>
+
+<figure><img src="../results/figures/stage_gate_mechanism.png" alt="图 14 阶段门控试图区分探索和深化"><figcaption>图 14 阶段门控试图区分探索和深化</figcaption></figure>
+
+<p>图注：门控设计合理但实验显示当前函数还不够稳定。</p>
+
+<h4>图 15 课程知识图谱 schema</h4>
+
+<figure><img src="../results/figures/kg_schema.png" alt="图 15 课程知识图谱 schema"><figcaption>图 15 课程知识图谱 schema</figcaption></figure>
+
+<p>图注：图谱提供可解释路径，但关系质量决定融合收益。</p>
+
+<p>基线模型包括 PopRec、ItemKNN、MC、GRU4Rec、SASRec、SR-GNN、LightGCN-KG。KG-SASRec 使用 SASRec 序列分数、LightGCN-KG 图谱分数和学习阶段门控进行线性融合：</p>
+
+<pre><code>score(u, i) = (1 - alpha_u) * score_seq(u, i) + alpha_u * score_kg(u, i)</code></pre>
+
+<p>其中 `alpha_u` 由历史课程与当前课程知识点重合度近似决定。探索阶段提高 KG 权重，深化阶段回退到序列信号。</p>
+
+<h2>4. 主实验结果</h2>
+
+<p>主模型对比：</p>
+
+<table><thead><tr><th>Model</th><th>Recall@10</th><th>NDCG@10</th><th>MRR</th></tr></thead><tbody>
+<tr><td>MC</td><td>0.335003</td><td>0.186380</td><td>0.158952</td></tr>
+<tr><td>ItemKNN</td><td>0.320772</td><td>0.180025</td><td>0.153905</td></tr>
+<tr><td>SASRec</td><td>0.306635</td><td>0.172644</td><td>0.148567</td></tr>
+<tr><td>SR-GNN</td><td>0.258156</td><td>0.133862</td><td>0.111922</td></tr>
+<tr><td>KG-SASRec</td><td>0.259581</td><td>0.131508</td><td>0.110038</td></tr>
+<tr><td>GRU4Rec</td><td>0.230081</td><td>0.120658</td><td>0.102954</td></tr>
+<tr><td>PopRec</td><td>0.227608</td><td>0.118695</td><td>0.100747</td></tr>
+<tr><td>LightGCN-KG</td><td>0.227209</td><td>0.118576</td><td>0.100683</td></tr>
+</tbody></table>
+
+<p>结果显示 MC 的 NDCG@10 为 0.186380，ItemKNN 为 0.180025，SASRec 为 0.172644，均高于 KG-SASRec 的 0.131508。该结果说明短序列课程注册数据中，一阶转移和共现关系已经非常强；当前 KG 融合没有提供足够干净的增量信号。</p>
+
+<h2>5. 消融、分组和鲁棒性</h2>
+
+<p>消融实验：</p>
+
+<table><thead><tr><th>Variant</th><th>Recall@10</th><th>NDCG@10</th><th>MRR</th><th>RelativeDrop</th></tr></thead><tbody>
+<tr><td>KG-SASRec</td><td>0.2595810234429854</td><td>0.1315082094050219</td><td>0.1100380109948876</td><td>0.0</td></tr>
+<tr><td>w/o KG</td><td>0.3066346687905432</td><td>0.1726441640490917</td><td>0.1485666167970765</td><td>-0.3128014200039662</td></tr>
+<tr><td>w/o StageGate</td><td>0.2666757490332519</td><td>0.1344566032829929</td><td>0.1119229623793128</td><td>-0.0224198465731557</td></tr>
+<tr><td>w/o FusionGate</td><td>0.2482210787755572</td><td>0.1270349878948497</td><td>0.1075846630731294</td><td>0.0340147701075864</td></tr>
+<tr><td>Only-KG</td><td>0.227209373002316</td><td>0.118575975510482</td><td>0.1006828697324287</td><td>0.0983378448619195</td></tr>
+<tr><td>Only-Seq</td><td>0.3066346687905432</td><td>0.1726441640490917</td><td>0.1485666167970765</td><td>-0.3128014200039662</td></tr>
+<tr><td>w/o Prerequisite</td><td>0.2595810234429854</td><td>0.1315082094050219</td><td>0.1100380109948876</td><td>0.0</td></tr>
+<tr><td>w/o Concept</td><td>0.2595810234429854</td><td>0.1315082094050219</td><td>0.1100383793196885</td><td>0.0</td></tr>
+<tr><td>w/o Teacher/Category</td><td>0.2595810234429854</td><td>0.1315082094050219</td><td>0.1100379989657807</td><td>0.0</td></tr>
+</tbody></table>
+
+<p>长尾课程分析：</p>
+
+<table><thead><tr><th>Model</th><th>Group</th><th>Recall@10</th><th>NDCG@10</th><th>Users</th></tr></thead><tbody>
+<tr><td>PopRec</td><td>Head</td><td>0.2580771652981927</td><td>0.1345850269288907</td><td>84157</td></tr>
+<tr><td>PopRec</td><td>Middle</td><td>0.0</td><td>0.0</td><td>10104</td></tr>
+<tr><td>PopRec</td><td>Tail</td><td>0.0</td><td>0.0</td><td>1162</td></tr>
+<tr><td>SASRec</td><td>Head</td><td>0.3466021840132134</td><td>0.1952613372275473</td><td>84157</td></tr>
+<tr><td>SASRec</td><td>Middle</td><td>0.0089073634204275</td><td>0.0040692506925749</td><td>10104</td></tr>
+<tr><td>SASRec</td><td>Tail</td><td>0.0008605851979345</td><td>0.0004302925989672</td><td>1162</td></tr>
+<tr><td>LightGCN-KG</td><td>Head</td><td>0.2576256282899818</td><td>0.1344496038491952</td><td>84157</td></tr>
+<tr><td>LightGCN-KG</td><td>Middle</td><td>0.0</td><td>0.0</td><td>10104</td></tr>
+<tr><td>LightGCN-KG</td><td>Tail</td><td>0.0</td><td>0.0</td><td>1162</td></tr>
+<tr><td>KG-SASRec</td><td>Head</td><td>0.2943308340363844</td><td>0.1491130608987417</td><td>84157</td></tr>
+<tr><td>KG-SASRec</td><td>Middle</td><td>0.0</td><td>0.0</td><td>10104</td></tr>
+<tr><td>KG-SASRec</td><td>Tail</td><td>0.0</td><td>0.0</td><td>1162</td></tr>
+</tbody></table>
+
+<p>历史长度分析：</p>
+
+<table><thead><tr><th>Model</th><th>Group</th><th>Recall@10</th><th>NDCG@10</th><th>Users</th></tr></thead><tbody>
+<tr><td>PopRec</td><td>Long</td><td>0.0502283105022831</td><td>0.0210534324149702</td><td>219</td></tr>
+<tr><td>PopRec</td><td>Medium</td><td>0.088829071332436</td><td>0.0442953972316877</td><td>2972</td></tr>
+<tr><td>PopRec</td><td>Short</td><td>0.2325006505334374</td><td>0.1213246540136091</td><td>92232</td></tr>
+<tr><td>SASRec</td><td>Long</td><td>0.0821917808219178</td><td>0.042607696387595</td><td>219</td></tr>
+<tr><td>SASRec</td><td>Medium</td><td>0.1389636608344549</td><td>0.0711147059152232</td><td>2972</td></tr>
+<tr><td>SASRec</td><td>Short</td><td>0.3125704744557203</td><td>0.1762245215821792</td><td>92232</td></tr>
+<tr><td>LightGCN-KG</td><td>Long</td><td>0.0502283105022831</td><td>0.0209875197157841</td><td>219</td></tr>
+<tr><td>LightGCN-KG</td><td>Medium</td><td>0.0884925975773889</td><td>0.0441411976380517</td><td>2972</td></tr>
+<tr><td>LightGCN-KG</td><td>Short</td><td>0.2320994882470292</td><td>0.1212062126478736</td><td>92232</td></tr>
+<tr><td>KG-SASRec</td><td>Long</td><td>0.0684931506849315</td><td>0.0275704596697523</td><td>219</td></tr>
+<tr><td>KG-SASRec</td><td>Medium</td><td>0.1016150740242261</td><td>0.0491144648039687</td><td>2972</td></tr>
+<tr><td>KG-SASRec</td><td>Short</td><td>0.2651249024199844</td><td>0.1344099851026795</td><td>92232</td></tr>
+</tbody></table>
+
+<p>学习阶段分析：</p>
+
+<table><thead><tr><th>Model</th><th>Group</th><th>NDCG@10</th><th>Recall@10</th><th>Users</th></tr></thead><tbody>
+<tr><td>GRU4Rec</td><td>Deepen</td><td>0.1984104436165538</td><td>0.3622217485307104</td><td>32839</td></tr>
+<tr><td>GRU4Rec</td><td>Explore</td><td>0.0675237524365555</td><td>0.1320139328689043</td><td>31580</td></tr>
+<tr><td>GRU4Rec</td><td>Mixed</td><td>0.0924264231561706</td><td>0.1900077409366533</td><td>31004</td></tr>
+<tr><td>SASRec</td><td>Deepen</td><td>0.3100110628440568</td><td>0.5026645147537988</td><td>32839</td></tr>
+<tr><td>SASRec</td><td>Explore</td><td>0.0642433825822011</td><td>0.1401519949335022</td><td>31580</td></tr>
+<tr><td>SASRec</td><td>Mixed</td><td>0.1375617582045731</td><td>0.2685782479680041</td><td>31004</td></tr>
+<tr><td>KG-SASRec</td><td>Deepen</td><td>0.214891693870872</td><td>0.399616309875453</td><td>32839</td></tr>
+<tr><td>KG-SASRec</td><td>Explore</td><td>0.0674930946339621</td><td>0.1451551614946168</td><td>31580</td></tr>
+<tr><td>KG-SASRec</td><td>Mixed</td><td>0.1083940008543837</td><td>0.2278093149271061</td><td>31004</td></tr>
+</tbody></table>
+
+<p>效率分析：</p>
+
+<table><thead><tr><th>Model</th><th>TrainTimeSec</th><th>Params</th><th>Recall@10</th><th>NDCG@10</th></tr></thead><tbody>
+<tr><td>PopRec</td><td>0.0484</td><td>0</td><td>0.2276075998449011</td><td>0.1186954100296014</td></tr>
+<tr><td>ItemKNN</td><td>2.2696</td><td>0</td><td>0.3207717217023149</td><td>0.180024687220911</td></tr>
+<tr><td>MC</td><td>0.2382</td><td>0</td><td>0.3350030914978569</td><td>0.1863801300991421</td></tr>
+<tr><td>SR-GNN</td><td>1.3882</td><td>0</td><td>0.2581557905326808</td><td>0.1338615967795183</td></tr>
+<tr><td>LightGCN-KG</td><td>2.6303</td><td>0</td><td>0.227209373002316</td><td>0.118575975510482</td></tr>
+<tr><td>GRU4Rec</td><td>40.3297</td><td>116163</td><td>0.2300807981304297</td><td>0.1206584312315097</td></tr>
+<tr><td>SASRec</td><td>65.3956</td><td>127875</td><td>0.3066346687905432</td><td>0.1726441640490917</td></tr>
+<tr><td>KG-SASRec</td><td>68.0259</td><td>127875</td><td>0.2595810234429854</td><td>0.1315082094050219</td></tr>
+</tbody></table>
+
+<h2>6. 局限和不确定性</h2>
+
+<p>1. 关系级消融当前无法区分不同 KG 关系贡献，说明轻量 KG scorer 对关系类型使用不足。</p>
+<p>2. 高频泛化概念会连接语义不相近的课程，导致图谱信号噪声偏高。</p>
+<p>3. MOOCCube 注册序列较短，深度模型训练样本有限；本项目为了 CPU 可复现，对每个可评估用户构造一个 next-item 样本，没有展开全部前缀。</p>
+<p>4. 当前模型没有纳入视频观看时长、练习成绩、完成率等学习效果信号，因此不能说明真实学习收益。</p>
+
+<h2>7. 后续改进方向</h2>
+
+<p>1. 对课程概念做 IDF/频率去噪，降低“作业、使用、努力”等泛化概念权重。</p>
+<p>2. 按关系类型学习权重，区分 has_concept、same_teacher、same_category、concept_prerequisite 的贡献。</p>
+<p>3. 使用验证集选择 `kg_alpha` 和阶段门控参数，而不是固定启发式参数。</p>
+<p>4. 设计阶段自适应回退：探索阶段增强 KG，深化阶段更多采用 SASRec。</p>
+<p>5. 引入多行为数据，包括观看、练习、完成率和课程文本表示。</p>
+</main></body>
+</html>

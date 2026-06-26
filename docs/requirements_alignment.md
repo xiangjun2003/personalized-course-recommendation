@@ -2,16 +2,16 @@
 
 | 课程要求 | 当前仓库对应内容 | 状态 |
 | --- | --- | --- |
-| 问题驱动类论文结构 | `docs/project_report_draft.md` | 已准备，待填完整实验结果 |
-| 数据来源注明 | `README.md`, `data/README.md` | 已准备 |
-| Notebook 导出文件，含输出结果 | `scripts/create_results_notebook.py`, `notebooks/01_reproducible_results.ipynb` | 脚本已准备，待完整数据运行后执行 |
-| 基准模型比较 | `scripts/run_experiments.py`, `results/tables/main_comparison.csv` | 代码已准备，待运行 |
-| 消融实验 | `results/tables/ablation.csv` | 代码已准备，待运行 |
-| 敏感性分析 | `results/tables/sensitivity.csv` | 代码已准备，待运行 |
-| 可解释性分析 | `results/tables/interpretability_cases.csv`, `results/figures/*case*.png` | 代码已准备，待运行 |
-| 结果可复现，不篡改 | 固定 seed、自动生成 CSV、Notebook 读取 CSV | 已落实 |
-| 小组贡献表 | `docs/contribution_and_challenge_records.md` | 已准备 |
-| 个人项目攻坚记录 | `docs/contribution_and_challenge_records.md` | 已准备 |
+| 问题驱动类论文结构 | `README.md`, `docs/final_report.md`, `docs/final_report.html` | 已完成 |
+| 数据来源注明 | `README.md`, `data/README.md`, `docs/final_report.md` | 已完成 |
+| 使用完整数据 | `results/logs/run_manifest.json`, `results/tables/dataset_stats.csv` | 已完成，未抽样用户或课程 |
+| Notebook 导出文件，含输出结果 | `notebooks/01_data_preprocessing.ipynb` 至 `notebooks/06_visualization.ipynb` | 已完成 |
+| 基准模型比较 | `results/tables/main_comparison.csv`, `results/figures/model_comparison.png` | 已完成 |
+| 消融实验 | `results/tables/ablation.csv`, `results/figures/ablation_ndcg.png` | 已完成 |
+| 长尾、短历史、学习阶段分析 | `results/tables/tail_analysis.csv`, `history_length_analysis.csv`, `stage_analysis.csv` | 已完成 |
+| 敏感性与效率分析 | `results/tables/sensitivity.csv`, `efficiency.csv` | 已完成 |
+| 可解释性分析 | `results/tables/interpretability_cases_enriched.csv`, `results/figures/*case*.png` | 已完成 |
+| 图表质量 | `results/tables/chart_catalog.csv`, `results/figures/*.png`, `results/figures_svg/*.svg` | 已完成，34 张中文图 |
+| 小组贡献表 | `docs/contribution_and_challenge_records.md` | 已准备，最终比例需小组确认 |
 | 数据集不推送 | `.gitignore` 忽略 `data/raw/`, `data/processed/` | 已落实 |
-| 结果需要推送 | `.gitignore` 保留 `results/tables/`, `results/figures/` | 已落实 |
-
+| 结果推送 GitHub | GitHub `xiangjun2003/personalized-course-recommendation` | 待最终提交后完成 |

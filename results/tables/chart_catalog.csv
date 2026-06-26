@@ -1,0 +1,35 @@
+figure_no,filename,section,title,takeaway
+1,dataset_overview_cards.png,数据画像,完整数据实验规模概览,完整数据包含 199k 用户、706 门课程和 682k 交互，评估样本为 95k 用户。
+2,user_sequence_lengths.png,数据画像,用户学习序列高度偏短,大部分用户只有很短的课程历史，解释了简单转移模型很强。
+3,sequence_length_segments.png,数据画像,短历史用户占据主体,短历史用户占多数，深度序列模型可利用的历史上下文有限。
+4,course_long_tail.png,数据画像,课程交互呈明显头部集中,头部课程吸收大量交互，长尾推荐难度高。
+5,top_courses_by_interactions.png,数据画像,Top 课程解释了热门偏置来源,热门课程集中在少数高注册课程上，PopRec/MC 因此拥有强基线。
+6,category_distribution.png,数据画像,类别覆盖不均衡,类别既影响 same_category 边，也影响不同主题课程的曝光机会。
+7,enrollment_timeline_monthly.png,数据画像,注册行为横跨多个学期,时间戳不是随机字段，leave-one-out 划分有时间顺序基础。
+8,kg_node_composition.png,知识图谱,知识图谱节点由概念主导,概念数量巨大，提供语义覆盖也带来噪声风险。
+9,kg_relation_composition.png,知识图谱,图谱边集中在概念共现和概念层级,课程推荐真正需要的课程级约束边不足。
+10,course_concept_distribution.png,知识图谱,课程概念数差异很大,概念数量分布提示 KG 需要去噪和归一化。
+11,concept_frequency_top20.png,知识图谱,高频泛化概念是 KG 噪声来源,泛化概念解释了 KG 融合未稳定提升整体精度。
+12,method_pipeline.png,方法设计,实验流程从完整数据到分组诊断闭环,项目不只跑主表，还包含数据、KG、分组、敏感性和解释诊断。
+13,data_split_protocol.png,方法设计,Leave-one-out 划分保证时间顺序,评估任务是下一门课程预测，而不是随机分类。
+14,stage_gate_mechanism.png,方法设计,阶段门控试图区分探索和深化,门控设计合理但实验显示当前函数还不够稳定。
+15,kg_schema.png,方法设计,课程知识图谱 schema,图谱提供可解释路径，但关系质量决定融合收益。
+16,model_comparison.png,实验结果,MC、ItemKNN、SASRec 构成强基线,KG-SASRec 没有在整体 NDCG@10 上超过 SASRec。
+17,model_metric_heatmap.png,实验结果,多指标热力图显示排序基本一致,主结论不是单个指标偶然造成。
+18,recall_ndcg_tradeoff.png,实验结果,召回率和排序质量没有明显背离,KG-SASRec 在 Recall@10 接近 SR-GNN，但排序质量低于 SASRec。
+19,model_gap_vs_sasrec.png,实验结果,相对 SASRec 的差值暴露 KG 融合损失,知识图谱信号在当前融合方式下拉低整体排序指标。
+20,ablation_ndcg.png,实验结果,消融实验显示序列信号仍是主贡献,KG 模块没有稳定提升整体指标，是论文需要正视的负结果。
+21,relation_ablation_diagnostic.png,实验结果,关系级消融当前无法区分贡献,这是实现和方法设计的真实局限，应在报告中说明。
+22,tail_recall.png,分组诊断,长尾课程几乎无法被命中,知识图谱未能缓解长尾命中问题。
+23,tail_user_mix.png,分组诊断,测试目标主要落在头部课程,整体指标对长尾改善不敏感，需要单独分组报告。
+24,history_length_heatmap.png,分组诊断,SASRec 在各历史长度组都保持领先,当前 KG 融合没有解决短历史用户问题。
+25,stage_analysis_ndcg.png,分组诊断,KG 信号只在探索组接近 SASRec,KG-SASRec 对探索型样本略有价值，但深化阶段被 SASRec 拉开。
+26,stage_gain_vs_sasrec.png,分组诊断,探索组是 KG 融合最接近成功的场景,后续应在探索阶段增强 KG，在深化阶段回退到序列模型。
+27,kg_weight_sensitivity.png,鲁棒性,KG 权重越高，整体指标越低,当前 KG 信号应被谨慎使用，不能简单加权增强。
+28,stage_gate_sensitivity.png,鲁棒性,阶段门控未带来整体提升,当前阶段门控是一个待改进模块，而非已验证增益。
+29,stage_gate_distribution.png,鲁棒性,动态门控值集中在较窄区间,门控没有拉开足够差异，是效果不佳的原因之一。
+30,efficiency_tradeoff.png,鲁棒性,MC 拥有最高效果/成本比,课程项目应把简单模型作为强基线，而不能只堆复杂模型。
+31,training_time_by_model.png,鲁棒性,训练成本跨度超过三个数量级,效率分析是课程项目中选择可复现方案的重要依据。
+32,interpretability_case_cards.png,解释案例,有路径不等于有高质量因果解释,当前解释能给出线索，但共享概念质量参差不齐。
+33,attention_heatmap_case.png,解释案例,多案例注意力近似热力图比单行图更可读,部分命中依赖极弱的概念重合，解释质量需要人工审查。
+34,kg_path_case.png,解释案例,KG 路径图需要同时展示价值与噪声,解释路径可读性提高后，更容易发现共享概念泛化问题。

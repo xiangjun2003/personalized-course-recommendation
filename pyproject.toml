@@ -7,6 +7,7 @@ dependencies = [
   "numpy>=1.23",
   "pandas>=1.5",
   "matplotlib>=3.7",
+  "seaborn>=0.13",
   "networkx>=3.0",
   "torch>=2.0",
   "pyyaml>=6.0",
